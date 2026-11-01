@@ -1,35 +1,40 @@
 ## 👋 Welcome to letterspace 🚀
 
-Self-hosted letterspace application
+Self-hosted, Google-alternative email for newsletters and small sites
 
 ## 📋 Description
 
-Self-hosted letterspace application
+Letterspace is a self-hosted email delivery service for newsletters. It manages
+subscribers and campaigns from a small dashboard and sends outgoing mail through
+SMTP, storing all of its state in Postgres.
 
 ## 🚀 Services
 
-- **app**: ghcr.io/dcodesdev/letterspace:latest-node
+- **app**: ghcr.io/dcodesdev/letterspace:latest
 
 ### Infrastructure Components
 
 - **db**: Postgres database
 
-
 ## 📦 Installation
 
 ### Option 1: Quick Install
+
 ```bash
 curl -q -LSsf "https://raw.githubusercontent.com/composemgr/letterspace/main/docker-compose.yaml" -o compose.yml
 ```
 
 ### Option 2: Git Clone
+
 ```bash
 git clone "https://github.com/composemgr/letterspace" ~/.local/srv/docker/letterspace
 cd ~/.local/srv/docker/letterspace
-docker compose up -d
+cp default.env .env
+docker compose --env-file .env up -d
 ```
 
 ### Option 3: Using composemgr
+
 ```bash
 composemgr install letterspace
 ```
@@ -40,19 +45,61 @@ composemgr install letterspace
 
 ```shell
 TZ=America/New_York
+APP_SECRET_KEY=replace-with-a-random-16-byte-hex-string
 DB_USER_NAME=letterspaceuser
-APP_JWT_TOKEN=changeme_jwt_secret
+DB_USER_PASS=replace-with-a-random-password
+DB_CREATE_DATABASE_NAME=letterspace
 ```
 
 See `docker-compose.yaml` for complete list of configurable options.
 
+### Environment Files
+
+`default.env.sample` holds the full set of variables and is copied to `.env`
+before starting the stack:
+
+```bash
+cp default.env .env
+docker compose --env-file .env up -d
+```
+
+`app.env.sample` holds the app-specific overrides and is copied to `app.env`:
+
+```bash
+cp app.env.sample app.env
+```
+
+`composemgr up` applies `app.env` and `default.env` automatically. Raw
+`docker compose` commands need `--env-file .env` to pick up the same values.
+
+### Reverse Proxy
+
+Three standalone compose files ship in this repo:
+
+| File | Use |
+|------|-----|
+| `docker-compose.yaml` | Default, published on `172.17.0.1:64232` |
+| `docker-compose.traefik.yaml` | Behind an existing external `traefik` network |
+| `docker-compose.tunnel.yaml` | Behind an existing external `cloudflare` tunnel network |
+
+```bash
+docker compose -f docker-compose.traefik.yaml --env-file .env up -d
+```
+
+The proxy variants publish no host ports. The app is reachable only through the
+proxy network, and the Postgres service stays internal to the project network in
+every variant.
+
 ## 🌐 Access
 
-- **Web Interface**: http://172.17.0.1:61007
+- **Web Interface**: http://172.17.0.1:64232
+
+The first start can take a minute or more while the database schema is applied.
+The healthcheck has a 90 second start period for that reason.
 
 ## 📂 Volumes
 
-- `./volumes/data/db/postgres/letterspace` - Data storage
+- `./volumes/db/postgres/letterspace` - Postgres database data
 
 ## 🔐 Security
 
@@ -62,29 +109,33 @@ See `docker-compose.yaml` for complete list of configurable options.
 - Regularly update Docker images for security patches
 - Backup your data regularly
 
+`JWT_SECRET` signs the dashboard session. Changing it later logs everyone out.
+Set `APP_SECRET_KEY` before the first start, because the default is not a
+secret and the value is only applied on initial setup.
+
 ## 🔍 Logging
 
 ```shell
-docker compose logs -f app
+docker compose --env-file .env logs -f app
 ```
 
 ## 🛠️ Management
 
 ```bash
 # Start services
-docker compose up -d
+docker compose --env-file .env up -d
 
 # Stop services
-docker compose down
+docker compose --env-file .env down
 
 # Update to latest images
-docker compose pull && docker compose up -d
+docker compose --env-file .env pull && docker compose --env-file .env up -d
 
 # View logs
-docker compose logs -f
+docker compose --env-file .env logs -f
 
 # Restart services
-docker compose restart
+docker compose --env-file .env restart
 ```
 
 ## 📋 Requirements
